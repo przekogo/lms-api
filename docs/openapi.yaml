@@ -3,6 +3,73 @@ info:
   title: Library API
   version: 0.1.0
 paths:
+  /api/v1/books:
+    post:
+      summary: Catalog a title for an existing author with zero available copies.
+      description: Titles are unique per author ignoring case and collapsed, trimmed whitespace. Duplicates return book_already_exists.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [title, author_id]
+              properties:
+                title: { type: string, pattern: '\S' }
+                author_id: { type: integer, minimum: 1 }
+      responses:
+        '201': { $ref: '#/components/responses/Book' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    get:
+      summary: List books matching all filters in ascending ID order.
+      parameters:
+        - in: query
+          name: author_id
+          schema: { type: integer, minimum: 1 }
+        - in: query
+          name: title
+          description: Literal case-insensitive substring.
+          schema: { type: string, pattern: '\S' }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: per_page
+          description: Values above 100 are capped at 100.
+          schema: { type: integer, minimum: 1, default: 25 }
+      responses:
+        '200':
+          description: Matching books and count before pagination.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Collection'
+                  - properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/Book' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/books/{id}:
+    get:
+      summary: Inspect a book.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200': { $ref: '#/components/responses/Book' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/authors:
     post:
       summary: Register an author. Names need not be unique.
@@ -86,6 +153,15 @@ paths:
           $ref: '#/components/responses/InternalError'
 components:
   schemas:
+    Book:
+      type: object
+      additionalProperties: false
+      required: [id, title, author, available_copies_count]
+      properties:
+        id: { type: integer, minimum: 1 }
+        title: { type: string, pattern: '\S' }
+        author: { $ref: '#/components/schemas/Author' }
+        available_copies_count: { type: integer, minimum: 0 }
     Author:
       type: object
       additionalProperties: false
@@ -132,6 +208,15 @@ components:
               message: { type: string, minLength: 1 }
               field: { type: string, minLength: 1 }
   responses:
+    Book:
+      description: Book with author and current availability.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Resource'
+              - properties:
+                  data: { $ref: '#/components/schemas/Book' }
     BadRequest:
       description: Malformed structure or unknown input.
       content:

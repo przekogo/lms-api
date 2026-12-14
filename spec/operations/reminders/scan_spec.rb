@@ -84,6 +84,40 @@ RSpec.describe Reminders::Scan do
     expect { ScanLoanRemindersJob.perform_now }.to have_enqueued_job(DeliverLoanReminderJob).twice
   end
 
+  def scan_batch
+    pending = []
+    described_class.call { |reminder| pending << reminder }
+    pending
+  end
+
+  def batch_queries
+    queries = []
+    capture = ->(event) { queries << event.payload[:sql] }
+    ActiveSupport::Notifications.subscribed(capture, "sql.active_record") { scan_batch }
+    queries.grep(/^(SELECT|INSERT).*"(loans|loan_reminders)"/)
+  end
+
+  it "drops a batch when the scan dates became stale before locking" do
+    loan
+    allow(ReminderPolicy).to receive(:dates).and_return([loan.due_on])
+    travel 1.day
+    expect { scan_batch }.not_to change(LoanReminder, :count)
+  end
+
+  it "bounds SQL for a mixed batch", :aggregate_failures do
+    20.times { |i| create_loan(i.even? ? 0 : 3, (100_000 + i).to_s) }
+    expect(batch_queries.size).to be_between(1, 4)
+    expect(LoanReminder.count).to eq(20)
+  end
+
+  it "recovers only pending reminders in a mixed batch" do
+    loan
+    create_loan(3, "000002")
+    pending = scan_batch
+    pending.pop.update!(sent_at: Time.current)
+    expect(scan_batch).to match_array(pending)
+  end
+
   def fail_enqueue
     loan
     adapter = DeliverLoanReminderJob.queue_adapter

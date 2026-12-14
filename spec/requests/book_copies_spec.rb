@@ -132,16 +132,22 @@ RSpec.describe "Book copies", type: :request do
       expect(check_response(200)["data"].sole.keys).to match_array(%w[serial_number book_id title author status])
     end
 
-    def history_queries
+    def copy_queries(url)
       queries = []
       capture = ->(event) { queries << event.payload[:sql] }
-      ActiveSupport::Notifications.subscribed(capture, "sql.active_record") { get "#{path}/000012" }
+      ActiveSupport::Notifications.subscribed(capture, "sql.active_record") { get url }
       queries.grep(/SELECT .* FROM "(book_copies|books|authors|loans|readers)"/)
+    end
+
+    it "loads a full copy page in bounded queries", :aggregate_failures do
+      25.times { |i| Catalog::AddCopy.call(book: book, serial_number: (100_000 + i).to_s) }
+      expect(copy_queries(path).size).to be_between(1, 5)
+      expect(check_response(200).fetch("data").size).to eq(25)
     end
 
     it "loads a long history in bounded queries", :aggregate_failures do
       30.times { |offset| loan_at((offset + 1).days.ago) }
-      expect(history_queries.size).to be_between(1, 6)
+      expect(copy_queries("#{path}/000012").size).to be_between(1, 6)
       expect(check_response(200).dig("data", "loans").size).to eq(30)
     end
 

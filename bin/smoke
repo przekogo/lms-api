@@ -15,12 +15,25 @@ probe() {
   exit 1
 }
 
+production=$(docker build -q --target production .)
+docker run --rm -i -e SECRET_KEY_BASE_DUMMY=1 "$production" bin/rails runner - <<'RUBY'
+abort unless Rails.env.production? && !Process.uid.zero?
+abort if File.exist?("db/demo.rb") || File.exist?("db/seeds.rb")
+abort if ApplicationMailer.delivery_method == ApplicationMailer::DemoDelivery
+begin
+  ReminderMailer.due(nil).deliver_now
+  abort "Production unexpectedly delivered demo mail"
+rescue RuntimeError => e
+  raise unless e.message == "No production mail transport configured"
+end
+RUBY
+
 docker compose up -d --build
 probe up 200
 probe ready 200
 docker compose exec -T web ruby -rnet/http -rjson - <<'RUBY'
 def request(method, path, expected, body = nil)
-  response = Net::HTTP.start("127.0.0.1", 3000) do |http|
+  response = Net::HTTP.start("docs", 8080) do |http|
     http.send_request(method, "/api/v1/#{path}", body&.to_json, "Content-Type" => "application/json")
   end
   abort "#{method} #{path}: expected #{expected}, got #{response.code} #{response.body}" unless response.code.to_i == expected
@@ -40,6 +53,7 @@ availability(book, 0)
 copy = "book_copies/991414"
 request("POST", "#{book}/copies", 201, serial_number: "991414")
 availability(book, 1)
+abort unless request("GET", "book_copies?book_id=#{title.fetch('id')}", 200).fetch(0).fetch("serial_number") == "991414"
 loan = request("POST", "#{copy}/loans", 201, card_number: "000001")
 availability(book, 0)
 request("DELETE", copy, 409)
@@ -63,6 +77,7 @@ RUBY
 docs="http://$(docker compose port docs 8080)"
 curl -fsS "$docs/swagger-initializer.js" | grep -q '/openapi.yaml'
 curl -fsS "$docs/openapi.yaml" | cmp - docs/openapi.yaml
+test "$(curl -fsS "$docs/ready" -o /dev/null -w '%{http_code}')" = 200
 test "$(curl -fsS "$docs/up" -o /dev/null -w '%{http_code}')" = 200
 docker compose exec -T web bin/rails runner - <<'RUBY'
 require "timeout"

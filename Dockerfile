@@ -18,6 +18,6 @@ COPY . .
 FROM base AS production
 ENV RAILS_ENV=production BUNDLE_WITHOUT=test
 COPY --from=build /usr/local/bundle /usr/local/bundle
-COPY . .
+COPY --exclude=db/demo.rb --exclude=db/seeds.rb --exclude=spec --exclude=docs --exclude=README.md . .
 RUN useradd --create-home rails && mkdir -p tmp log && chown rails:rails tmp log
 USER rails

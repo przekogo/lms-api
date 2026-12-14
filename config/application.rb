@@ -20,5 +20,7 @@ module Library
     config.enable_reloading = Rails.env.development?
     config.logger = ActiveSupport::TaggedLogging.new(ActiveSupport::Logger.new($stdout))
     config.log_tags = [:request_id]
+    config.log_level = :info if Rails.env.production?
+    config.filter_parameters += %i[card_number email full_name]
   end
 end

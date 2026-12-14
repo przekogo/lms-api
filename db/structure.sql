@@ -59,6 +59,39 @@ ALTER SEQUENCE public.authors_id_seq OWNED BY public.authors.id;
 
 
 --
+-- Name: book_copies; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.book_copies (
+    id bigint NOT NULL,
+    book_id bigint NOT NULL,
+    serial_number text NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT book_copies_serial_format CHECK ((serial_number ~ '^[0-9]{6}$'::text))
+);
+
+
+--
+-- Name: book_copies_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.book_copies_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: book_copies_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.book_copies_id_seq OWNED BY public.book_copies.id;
+
+
+--
 -- Name: books; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -110,6 +143,13 @@ ALTER TABLE ONLY public.authors ALTER COLUMN id SET DEFAULT nextval('public.auth
 
 
 --
+-- Name: book_copies id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.book_copies ALTER COLUMN id SET DEFAULT nextval('public.book_copies_id_seq'::regclass);
+
+
+--
 -- Name: books id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -130,6 +170,14 @@ ALTER TABLE ONLY public.ar_internal_metadata
 
 ALTER TABLE ONLY public.authors
     ADD CONSTRAINT authors_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: book_copies book_copies_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.book_copies
+    ADD CONSTRAINT book_copies_pkey PRIMARY KEY (id);
 
 
 --
@@ -156,11 +204,33 @@ CREATE UNIQUE INDEX books_author_normalized_title ON public.books USING btree (a
 
 
 --
+-- Name: index_book_copies_on_book_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_book_copies_on_book_id ON public.book_copies USING btree (book_id);
+
+
+--
+-- Name: index_book_copies_on_serial_number; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_book_copies_on_serial_number ON public.book_copies USING btree (serial_number);
+
+
+--
 -- Name: books fk_rails_53d51ce16a; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.books
     ADD CONSTRAINT fk_rails_53d51ce16a FOREIGN KEY (author_id) REFERENCES public.authors(id);
+
+
+--
+-- Name: book_copies fk_rails_79ba12fce3; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.book_copies
+    ADD CONSTRAINT fk_rails_79ba12fce3 FOREIGN KEY (book_id) REFERENCES public.books(id);
 
 
 --
@@ -170,5 +240,6 @@ ALTER TABLE ONLY public.books
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261214110000'),
 ('20261214100000'),
 ('20261214090000');

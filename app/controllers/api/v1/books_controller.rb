@@ -14,9 +14,10 @@ module Api
 
       def create
         author = Author.find(params.expect(:author_id))
-        book = Book.create!(author: author, title: params[:title])
+        serial = params.dig(:copy, :serial_number)
+        book = Catalog::CreateBook.call(author: author, title: params[:title], serial_number: serial)
         render json: { data: serialize(book) }, status: :created
-      rescue ActiveRecord::RecordNotUnique
+      rescue Catalog::CreateBook::AlreadyExists
         render json: { errors: [{ code: "book_already_exists", message: "Book already exists." }] }, status: :conflict
       end
 
@@ -41,7 +42,8 @@ module Api
       end
 
       def validate_book(body)
-        raise ActionController::BadRequest unless body.keys.sort == %w[author_id title]
+        validate_copy(body["copy"]) if body.key?("copy")
+        raise ActionController::BadRequest unless body.except("copy").keys.sort == %w[author_id title]
         raise ActionController::BadRequest unless body["title"].is_a?(String) && body["author_id"].is_a?(Integer)
         return if body["author_id"].positive?
 

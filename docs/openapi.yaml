@@ -3,9 +3,74 @@ info:
   title: Library API
   version: 0.1.0
 paths:
+  /api/v1/books/{id}/copies:
+    post:
+      summary: Register a globally unique serial number for a book.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CopyInput' }
+      responses:
+        '201': { $ref: '#/components/responses/Copy' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/book_copies/{serial_number}:
+    get:
+      summary: Inspect a physical copy by serial number.
+      parameters:
+        - in: path
+          name: serial_number
+          required: true
+          schema: { $ref: '#/components/schemas/Serial' }
+      responses:
+        '200': { $ref: '#/components/responses/Copy' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/book_copies:
+    get:
+      summary: List active copies in ascending ID order.
+      parameters:
+        - in: query
+          name: book_id
+          schema: { type: integer, minimum: 1 }
+        - in: query
+          name: status
+          schema: { $ref: '#/components/schemas/CopyStatus' }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: per_page
+          description: Values above 100 are capped at 100.
+          schema: { type: integer, minimum: 1, default: 25 }
+      responses:
+        '200':
+          description: Matching copies and count before pagination.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Collection'
+                  - properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/Copy' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/books:
     post:
-      summary: Catalog a title for an existing author with zero available copies.
+      summary: Catalog a title and optionally register its first copy atomically.
       description: Titles are unique per author ignoring case and collapsed, trimmed whitespace. Duplicates return book_already_exists.
       requestBody:
         required: true
@@ -18,6 +83,7 @@ paths:
               properties:
                 title: { type: string, pattern: '\S' }
                 author_id: { type: integer, minimum: 1 }
+                copy: { $ref: '#/components/schemas/CopyInput' }
       responses:
         '201': { $ref: '#/components/responses/Book' }
         '400': { $ref: '#/components/responses/BadRequest' }
@@ -153,6 +219,24 @@ paths:
           $ref: '#/components/responses/InternalError'
 components:
   schemas:
+    Serial: { type: string, pattern: '^[0-9]{6}$', minLength: 6, maxLength: 6 }
+    CopyStatus: { type: string, enum: [available, borrowed, retired] }
+    CopyInput:
+      type: object
+      additionalProperties: false
+      required: [serial_number]
+      properties:
+        serial_number: { $ref: '#/components/schemas/Serial' }
+    Copy:
+      type: object
+      additionalProperties: false
+      required: [serial_number, book_id, title, author, status]
+      properties:
+        serial_number: { $ref: '#/components/schemas/Serial' }
+        book_id: { type: integer, minimum: 1 }
+        title: { type: string, pattern: '\S' }
+        author: { $ref: '#/components/schemas/Author' }
+        status: { $ref: '#/components/schemas/CopyStatus' }
     Book:
       type: object
       additionalProperties: false
@@ -208,6 +292,15 @@ components:
               message: { type: string, minLength: 1 }
               field: { type: string, minLength: 1 }
   responses:
+    Copy:
+      description: Physical copy with catalog details and current status.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Resource'
+              - properties:
+                  data: { $ref: '#/components/schemas/Copy' }
     Book:
       description: Book with author and current availability.
       content:

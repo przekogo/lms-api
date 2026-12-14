@@ -21,6 +21,11 @@ class ApplicationController < ActionController::API
   end
 
   rescue_from ActiveRecord::RecordInvalid do |exception|
+    if exception.record.errors.of_kind?(:serial_number, :taken)
+      render_error(:conflict, "Serial number already exists.")
+      next
+    end
+
     errors = exception.record.errors.map do |error|
       { code: error.type, message: error.full_message, field: error.attribute }
     end

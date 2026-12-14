@@ -7,6 +7,12 @@ module Api
 
       private
 
+      def validate_copy(body)
+        return if body.is_a?(Hash) && body.keys == ["serial_number"] && body["serial_number"].is_a?(String)
+
+        raise ActionController::BadRequest
+      end
+
       def render_page(records, &serializer)
         meta = pagination(records.count(:all))
         offset = [(meta[:page] - 1) * meta[:per_page], meta[:total_count]].min

@@ -38,6 +38,12 @@ services:
     depends_on:
       db:
         condition: service_healthy
+  worker:
+    <<: *app
+    command: bin/jobs
+    depends_on:
+      setup:
+        condition: service_completed_successfully
   web:
     <<: *app
     ports:

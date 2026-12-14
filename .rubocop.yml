@@ -3,6 +3,8 @@ plugins:
   - rubocop-rspec
 
 AllCops:
+  Exclude:
+    - db/queue_schema.rb
   NewCops: enable
 
 Style/Documentation:

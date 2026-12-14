@@ -3,6 +3,7 @@ source "https://rubygems.org"
 gem "pg", "~> 1.6"
 gem "puma", "~> 7.0"
 gem "rails", "8.1.4.1"
+gem "solid_queue", "~> 1.7"
 
 group :test do
   gem "brakeman", require: false

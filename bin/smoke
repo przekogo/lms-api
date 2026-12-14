@@ -25,6 +25,28 @@ docs="http://$(docker compose port docs 8080)"
 curl -fsS "$docs/swagger-initializer.js" | grep -q '/openapi.yaml'
 curl -fsS "$docs/openapi.yaml" | cmp - docs/openapi.yaml
 test "$(curl -fsS "$docs/up" -o /dev/null -w '%{http_code}')" = 200
+docker compose exec -T web bin/rails runner - <<'RUBY'
+require "timeout"
+Timeout.timeout(20) do
+  task = nil
+  sleep 0.1 until (task = SolidQueue::RecurringTask.find_by(key: "scan_loan_reminders"))
+  abort if SolidQueue::Record.connection_db_config.database == Loan.connection_db_config.database
+  [Time.zone.local(2026, 3, 29), Time.zone.local(2026, 10, 25)].each do |day|
+    morning = task.next_time_after(day)
+    abort unless morning == day.change(hour: 8)
+    afternoon = task.next_time_after(morning)
+    abort unless afternoon == day.change(hour: 16)
+    abort unless task.next_time_after(afternoon) == day.tomorrow.change(hour: 8)
+  end
+  book = Book.create!(author: Author.first!, title: "Smoke Reminder")
+  copy = Catalog::AddCopy.call(book: book, serial_number: "991414")
+  loan = Circulation::BorrowCopy.call(copy: copy, reader: Reader.first!)
+  loan.update!(due_on: Date.current)
+  task.enqueue(at: Time.current)
+  sleep 0.1 until LoanReminder.exists?(loan: loan, kind: "due_today", sent_at: ..Time.current)
+end
+RUBY
+docker compose logs worker | grep -q "Smoke Reminder"
 docker compose stop db
 probe ready 503
 probe up 200

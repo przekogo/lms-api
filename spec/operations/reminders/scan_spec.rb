@@ -1,6 +1,7 @@
 require_relative "../../rails_helper"
 
 RSpec.describe Reminders::Scan do
+  include ActiveJob::TestHelper
   include ActiveSupport::Testing::TimeHelpers
 
   let(:book) { Book.create!(author: Author.create!(name: "Ada"), title: "World") }
@@ -75,5 +76,47 @@ RSpec.describe Reminders::Scan do
   it "rejects duplicate records in PostgreSQL" do
     reminder = LoanReminder.create!(loan: loan, kind: "due_today")
     expect { reminder.dup.save! }.to raise_error(ActiveRecord::RecordNotUnique)
+  end
+
+  it "queues one delivery for each pending reminder" do
+    loan
+    create_loan(3, "000002")
+    expect { ScanLoanRemindersJob.perform_now }.to have_enqueued_job(DeliverLoanReminderJob).twice
+  end
+
+  def fail_enqueue
+    loan
+    adapter = DeliverLoanReminderJob.queue_adapter
+    allow(adapter).to receive(:enqueue).and_raise(ActiveJob::EnqueueError)
+    expect { ScanLoanRemindersJob.perform_now }.to raise_error(ActiveJob::EnqueueError)
+    allow(adapter).to receive(:enqueue).and_call_original
+  end
+
+  it "recovers a failed enqueue on the next scan", :aggregate_failures do
+    fail_enqueue
+    pending = LoanReminder.sole
+    expect { ScanLoanRemindersJob.perform_now }.to have_enqueued_job(DeliverLoanReminderJob).with(pending.id)
+  end
+
+  it "skips a retry after the due date", :aggregate_failures do
+    pending = scanned_reminder
+    allow(ReminderMailer).to receive(:due).and_raise(IOError)
+    expect { DeliverLoanReminderJob.perform_now(pending.id) }.to have_enqueued_job(DeliverLoanReminderJob)
+    travel 1.day
+    expect { perform_enqueued_jobs }.not_to(change { pending.reload.sent_at })
+  end
+
+  it "surfaces transient errors after four attempts", :aggregate_failures do
+    pending = scanned_reminder
+    allow(ReminderMailer).to receive(:due).and_raise(IOError)
+    DeliverLoanReminderJob.perform_now(pending.id)
+    expect { 3.times { perform_enqueued_jobs } }.to raise_error(IOError)
+    expect(ReminderMailer).to have_received(:due).exactly(4).times
+  end
+
+  it "surfaces unexpected delivery failures immediately" do
+    pending = scanned_reminder
+    allow(ReminderMailer).to receive(:due).and_raise(ArgumentError)
+    expect { DeliverLoanReminderJob.perform_now(pending.id) }.to raise_error(ArgumentError)
   end
 end

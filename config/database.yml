@@ -3,13 +3,31 @@ default: &default
   connect_timeout: 2
 
 development:
-  <<: *default
-  database: library_development
+  primary:
+    <<: *default
+    database: library_development
+  queue:
+    <<: *default
+    database: library_development_queue
+    migrations_paths: db/queue_migrate
+    schema_format: ruby
 
 test:
-  <<: *default
-  database: library_test
+  primary:
+    <<: *default
+    database: library_test
+  queue:
+    <<: *default
+    database: library_test_queue
+    migrations_paths: db/queue_migrate
+    schema_format: ruby
 
 production:
-  <<: *default
-  database: library_production
+  primary:
+    <<: *default
+    database: library_production
+  queue:
+    <<: *default
+    database: library_production_queue
+    migrations_paths: db/queue_migrate
+    schema_format: ruby

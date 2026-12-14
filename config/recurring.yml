@@ -1,0 +1,7 @@
+default: &default
+  scan_loan_reminders:
+    class: ScanLoanRemindersJob
+    schedule: "0 8,16 * * * <%= Time.zone.tzinfo.name %>"
+
+development: *default
+production: *default

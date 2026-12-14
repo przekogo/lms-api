@@ -1,0 +1,9 @@
+default: &default
+  dispatchers:
+    - polling_interval: 1
+  workers:
+    - queues: "*"
+      threads: 3
+
+development: *default
+production: *default

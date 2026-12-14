@@ -3,6 +3,67 @@ info:
   title: Library API
   version: 0.1.0
 paths:
+  /api/v1/authors:
+    post:
+      summary: Register an author. Names need not be unique.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { type: string, pattern: '\S' }
+      responses:
+        '201':
+          description: Registered author.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Resource'
+                  - properties:
+                      data: { $ref: '#/components/schemas/Author' }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    get:
+      summary: List authors in ascending ID order.
+      parameters:
+        - in: query
+          name: name
+          description: Literal case-insensitive substring.
+          schema: { type: string, pattern: '\S' }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: per_page
+          description: Values above 100 are capped at 100.
+          schema: { type: integer, minimum: 1, default: 25 }
+      responses:
+        '200':
+          description: Matching authors and count before pagination.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Collection'
+                  - properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/Author' }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /up:
     get:
       responses:
@@ -25,6 +86,13 @@ paths:
           $ref: '#/components/responses/InternalError'
 components:
   schemas:
+    Author:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: { type: integer, minimum: 1 }
+        name: { type: string, pattern: '\S' }
     Resource:
       type: object
       additionalProperties: false

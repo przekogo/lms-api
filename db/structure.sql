@@ -129,6 +129,40 @@ ALTER SEQUENCE public.books_id_seq OWNED BY public.books.id;
 
 
 --
+-- Name: loan_reminders; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.loan_reminders (
+    id bigint NOT NULL,
+    loan_id bigint NOT NULL,
+    kind character varying NOT NULL,
+    sent_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT loan_reminder_kind CHECK (((kind)::text = ANY ((ARRAY['upcoming_due'::character varying, 'due_today'::character varying])::text[])))
+);
+
+
+--
+-- Name: loan_reminders_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.loan_reminders_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: loan_reminders_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.loan_reminders_id_seq OWNED BY public.loan_reminders.id;
+
+
+--
 -- Name: loans; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -231,6 +265,13 @@ ALTER TABLE ONLY public.books ALTER COLUMN id SET DEFAULT nextval('public.books_
 
 
 --
+-- Name: loan_reminders id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.loan_reminders ALTER COLUMN id SET DEFAULT nextval('public.loan_reminders_id_seq'::regclass);
+
+
+--
 -- Name: loans id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -274,6 +315,14 @@ ALTER TABLE ONLY public.book_copies
 
 ALTER TABLE ONLY public.books
     ADD CONSTRAINT books_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: loan_reminders loan_reminders_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.loan_reminders
+    ADD CONSTRAINT loan_reminders_pkey PRIMARY KEY (id);
 
 
 --
@@ -322,10 +371,24 @@ CREATE UNIQUE INDEX index_book_copies_on_serial_number ON public.book_copies USI
 
 
 --
+-- Name: index_loan_reminders_on_loan_id_and_kind; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_loan_reminders_on_loan_id_and_kind ON public.loan_reminders USING btree (loan_id, kind);
+
+
+--
 -- Name: index_loans_on_book_copy_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX index_loans_on_book_copy_id ON public.loans USING btree (book_copy_id);
+
+
+--
+-- Name: index_loans_on_due_on; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_loans_on_due_on ON public.loans USING btree (due_on) WHERE (returned_at IS NULL);
 
 
 --
@@ -389,12 +452,21 @@ ALTER TABLE ONLY public.book_copies
 
 
 --
+-- Name: loan_reminders fk_rails_7eb472076f; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.loan_reminders
+    ADD CONSTRAINT fk_rails_7eb472076f FOREIGN KEY (loan_id) REFERENCES public.loans(id);
+
+
+--
 -- PostgreSQL database dump complete
 --
 
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261214150000'),
 ('20261214140000'),
 ('20261214130000'),
 ('20261214120000'),

@@ -2,6 +2,7 @@ require_relative "boot"
 require "rails"
 require "active_record/railtie"
 require "action_controller/railtie"
+require "action_mailer/railtie"
 
 Bundler.require(*Rails.groups)
 
@@ -9,6 +10,7 @@ module Library
   class Application < Rails::Application
     config.load_defaults 8.1
     config.api_only = true
+    config.action_mailer.logger = nil
     config.active_record.schema_format = :sql
     config.time_zone = ENV.fetch("LIBRARY_TIME_ZONE", "Europe/Warsaw")
     config.eager_load = Rails.env.production?

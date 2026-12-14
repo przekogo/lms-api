@@ -2,7 +2,7 @@ module Api
   module V1
     class LoansController < BaseController
       rescue_from Circulation::BorrowCopy::Unavailable do
-        render_error(:conflict, "Copy is already borrowed.")
+        render_error(:conflict, "Copy is unavailable.")
       end
 
       def create

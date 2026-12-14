@@ -1,6 +1,14 @@
 module Api
   module V1
     class BaseController < ApplicationController
+      rescue_from Book::Retired do
+        render json: { errors: [{ code: "book_retired", message: "Book is retired." }] }, status: :conflict
+      end
+
+      rescue_from BookCopy::Borrowed do
+        render_error(:conflict, "Copy has an open loan.")
+      end
+
       def not_found
         render_error(:not_found, "Resource not found.")
       end

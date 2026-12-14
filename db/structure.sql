@@ -68,6 +68,7 @@ CREATE TABLE public.book_copies (
     serial_number text NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
+    retired_at timestamp(6) without time zone,
     CONSTRAINT book_copies_serial_format CHECK ((serial_number ~ '^[0-9]{6}$'::text))
 );
 
@@ -102,6 +103,7 @@ CREATE TABLE public.books (
     available_copies_count integer DEFAULT 0 NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
+    retired_at timestamp(6) without time zone,
     CONSTRAINT books_nonnegative_availability CHECK ((available_copies_count >= 0)),
     CONSTRAINT books_title_not_blank CHECK ((title ~ '[^[:space:]]'::text))
 );
@@ -393,6 +395,7 @@ ALTER TABLE ONLY public.book_copies
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261214140000'),
 ('20261214130000'),
 ('20261214120000'),
 ('20261214110000'),

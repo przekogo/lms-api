@@ -1,4 +1,6 @@
 class Book < ApplicationRecord
+  class Retired < StandardError; end
+
   belongs_to :author
   validates :title, presence: true
 

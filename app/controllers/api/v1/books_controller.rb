@@ -2,7 +2,7 @@ module Api
   module V1
     class BooksController < BaseController
       def index
-        books = Book.order(:id).preload(:author)
+        books = Book.where(retired_at: nil).order(:id).preload(:author)
         books = books.where(author_id: params[:author_id]) if params[:author_id]
         books = books.titled(params[:title]) if params[:title]
         render_page(books) { |book| serialize(book) }
@@ -19,6 +19,11 @@ module Api
         render json: { data: serialize(book) }, status: :created
       rescue Catalog::CreateBook::AlreadyExists
         render json: { errors: [{ code: "book_already_exists", message: "Book already exists." }] }, status: :conflict
+      end
+
+      def destroy
+        Catalog::RetireBook.call(book: Book.find(params.expect(:id)))
+        head :no_content
       end
 
       private

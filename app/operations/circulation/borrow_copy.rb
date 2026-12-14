@@ -6,7 +6,7 @@ module Circulation
       book = copy.book
       book.with_lock do
         copy.lock!
-        raise Unavailable if copy.open_loan
+        raise Unavailable if book.retired_at || copy.retired_at || copy.open_loan
 
         now = Time.current
         loan = Loan.create!(book_copy: copy, reader: reader, borrowed_at: now, due_on: LoanPolicy.due_on(now))

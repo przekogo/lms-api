@@ -2,14 +2,9 @@ module Api
   module V1
     class BookCopiesController < BaseController
       def index
-        copies = BookCopy.order(:id).preload(:open_loan, book: :author)
+        copies = BookCopy.active.order(:id).preload(:open_loan, book: :author)
         copies = copies.where(book_id: params[:book_id]) if params[:book_id]
-        case params[:status]
-        when "available" then copies = copies.where.missing(:open_loan)
-        when "borrowed" then copies = copies.joins(:open_loan)
-        when "retired" then copies = copies.none
-        end
-        render_page(copies) { |copy| serialize(copy) }
+        render_page(filter_status(copies)) { |copy| serialize(copy) }
       end
 
       def show
@@ -23,7 +18,21 @@ module Api
         render json: { data: serialize(copy) }, status: :created
       end
 
+      def destroy
+        Catalog::RetireCopy.call(copy: BookCopy.find_by!(serial_number: params.expect(:serial_number)))
+        head :no_content
+      end
+
       private
+
+      def filter_status(copies)
+        case params[:status]
+        when "available" then copies.where.missing(:open_loan)
+        when "borrowed" then copies.joins(:open_loan)
+        when "retired" then copies.none
+        else copies
+        end
+      end
 
       def serialize(copy)
         { serial_number: copy.serial_number, book_id: copy.book_id, title: copy.book.title,

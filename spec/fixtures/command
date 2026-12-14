@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+if [ "${0##*/}" = docker ]; then
+  if [ "$2" = up ]; then exit 0; fi
+  while [ "$1" != web ]; do shift; done
+  shift
+  exec "$@"
+fi
+case "$*" in *"$FAIL_COMMAND"*) exit 42 ;; esac

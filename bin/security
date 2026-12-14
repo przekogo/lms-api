@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+exec docker compose run --rm --build --no-deps web sh -ec '
+  bundle exec brakeman --no-pager
+  exec bundle exec bundle-audit check --update
+'

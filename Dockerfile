@@ -11,6 +11,7 @@ COPY Gemfile Gemfile.lock ./
 RUN BUNDLE_WITHOUT=test bundle install
 
 FROM build AS development
+RUN apt-get install -y --no-install-recommends git
 RUN bundle install
 COPY . .
 

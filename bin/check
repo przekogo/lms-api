@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+bin/lint
+bin/security
+exec bin/test

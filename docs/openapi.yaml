@@ -1,0 +1,17 @@
+openapi: 3.1.0
+info:
+  title: Library API
+  version: 0.1.0
+paths:
+  /up:
+    get:
+      responses:
+        '200':
+          description: The application is running. No database access required.
+  /ready:
+    get:
+      responses:
+        '200':
+          description: The database answered a query.
+        '503':
+          description: The database is unavailable.

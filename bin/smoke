@@ -1,0 +1,26 @@
+#!/bin/sh
+set -eu
+export COMPOSE_PROJECT_NAME="library-smoke-$$" WEB_PORT=0
+trap 'docker compose down -v' EXIT
+
+probe() {
+  address=$(docker compose port web 3000)
+  for attempt in $(seq 1 30); do
+    status=$(curl -s --max-time 4 -o /dev/null -w '%{http_code}' "http://$address/$1" || true)
+    if [ "$status" = "$2" ]; then return; fi
+    sleep 1
+  done
+  docker compose logs
+  echo "/$1: expected $2, got $status" >&2
+  exit 1
+}
+
+docker compose up -d --build
+probe up 200
+probe ready 200
+docker compose stop db
+probe ready 503
+probe up 200
+docker compose down
+docker compose up -d
+probe ready 200

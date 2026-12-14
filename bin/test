@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+docker compose up -d --wait db
+docker compose run --rm --build --no-deps -e RAILS_ENV=test web sh -ec 'bin/rails db:prepare && exec bundle exec rspec "$@"' test "$@"

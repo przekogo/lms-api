@@ -1,0 +1,19 @@
+require_relative "boot"
+require "rails"
+require "active_record/railtie"
+require "action_controller/railtie"
+
+Bundler.require(*Rails.groups)
+
+module Library
+  class Application < Rails::Application
+    config.load_defaults 8.1
+    config.api_only = true
+    config.active_record.schema_format = :sql
+    config.time_zone = ENV.fetch("LIBRARY_TIME_ZONE", "Europe/Warsaw")
+    config.eager_load = Rails.env.production?
+    config.enable_reloading = Rails.env.development?
+    config.logger = ActiveSupport::TaggedLogging.new(ActiveSupport::Logger.new($stdout))
+    config.log_tags = [:request_id]
+  end
+end

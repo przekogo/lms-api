@@ -1,0 +1,15 @@
+default: &default
+  adapter: postgresql
+  connect_timeout: 2
+
+development:
+  <<: *default
+  database: library_development
+
+test:
+  <<: *default
+  database: library_test
+
+production:
+  <<: *default
+  database: library_production

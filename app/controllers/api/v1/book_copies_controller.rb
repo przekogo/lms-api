@@ -2,9 +2,13 @@ module Api
   module V1
     class BookCopiesController < BaseController
       def index
-        copies = BookCopy.order(:id).preload(book: :author)
+        copies = BookCopy.order(:id).preload(:open_loan, book: :author)
         copies = copies.where(book_id: params[:book_id]) if params[:book_id]
-        copies = copies.none unless params.fetch(:status, "available") == "available"
+        case params[:status]
+        when "available" then copies = copies.where.missing(:open_loan)
+        when "borrowed" then copies = copies.joins(:open_loan)
+        when "retired" then copies = copies.none
+        end
         render_page(copies) { |copy| serialize(copy) }
       end
 

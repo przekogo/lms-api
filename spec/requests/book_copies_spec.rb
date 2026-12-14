@@ -18,6 +18,65 @@ RSpec.describe "Book copies", type: :request do
     post "/api/v1/books", params: { title: "New", author_id: author.id, copy: copy }, as: :json
   end
 
+  describe "POST /book_copies/:serial_number/loans" do
+    include ActiveSupport::Testing::TimeHelpers
+
+    before do
+      register_copy
+      FactoryBot.create(:reader, card_number: "000023")
+    end
+
+    def borrow(body = { card_number: "000023" })
+      post "#{path}/000012/loans", params: body, as: :json
+    end
+
+    it "returns the stored loan and decrements availability", :aggregate_failures do
+      travel_to(Time.utc(2024, 1, 30, 12)) { borrow }
+      data = check_response(201).fetch("data")
+      expect(data).to eq("id" => Loan.sole.id, "serial_number" => "000012", "card_number" => "000023",
+                         "borrowed_at" => "2024-01-30T12:00:00.000Z", "due_on" => "2024-02-29", "returned_at" => nil)
+      expect(book.reload.available_copies_count).to eq(0)
+    end
+
+    it "keeps overdue loans open and rejects another borrowing", :aggregate_failures do
+      travel_to(31.days.ago) { borrow }
+      expect { borrow }.not_to change(Loan, :count)
+      check_response(409)
+      expect(book.reload.available_copies_count).to eq(0)
+    end
+
+    it "filters copies without exposing readers", :aggregate_failures do
+      borrow
+      get path, params: { status: "borrowed", book_id: book.id }
+      expect(check_response(200).fetch("data").sole.fetch("status")).to eq("borrowed")
+      get path, params: { status: "available" }
+      expect(check_response(200).fetch("data")).to be_empty
+    end
+
+    it "rejects missing readers", :aggregate_failures do
+      borrow(card_number: "000024")
+      check_response(404)
+      expect(book.reload.available_copies_count).to eq(1)
+    end
+
+    it "rejects unknown copies" do
+      post "#{path}/000013/loans", params: { card_number: "000023" }, as: :json
+      expect(check_response(404).dig("errors", 0, "code")).to eq("not_found")
+    end
+
+    it "rejects invalid cards" do
+      borrow(card_number: "23")
+      expect(check_response(422).dig("errors", 0, "field")).to eq("card_number")
+    end
+
+    it "rejects malformed input" do
+      [{}, { card_number: 23 }, { card_number: "000023", extra: true }].each do |body|
+        borrow(body)
+        expect(check_response(400).dig("errors", 0, "code")).to eq("bad_request")
+      end
+    end
+  end
+
   it "creates the first copy atomically", :aggregate_failures do
     create_book(serial_number: "000001")
     data = check_response(201).fetch("data")

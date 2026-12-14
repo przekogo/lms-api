@@ -3,6 +3,49 @@ info:
   title: Library API
   version: 0.1.0
 paths:
+  /api/v1/book_copies/{serial_number}/loans:
+    post:
+      summary: Borrow an available copy for 30 local calendar days.
+      parameters:
+        - in: path
+          name: serial_number
+          required: true
+          schema: { $ref: '#/components/schemas/Serial' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [card_number]
+              properties:
+                card_number: { $ref: '#/components/schemas/Serial' }
+      responses:
+        '201':
+          description: Open loan with a UTC timestamp and local due date.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Resource'
+                  - properties:
+                      data:
+                        type: object
+                        additionalProperties: false
+                        required: [id, serial_number, card_number, borrowed_at, due_on, returned_at]
+                        properties:
+                          id: { type: integer, minimum: 1 }
+                          serial_number: { $ref: '#/components/schemas/Serial' }
+                          card_number: { $ref: '#/components/schemas/Serial' }
+                          borrowed_at: { type: string, format: date-time, pattern: 'Z$' }
+                          due_on: { type: string, format: date }
+                          returned_at: { type: 'null' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/books/{id}/copies:
     post:
       summary: Register a globally unique serial number for a book.

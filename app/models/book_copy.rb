@@ -1,10 +1,12 @@
 class BookCopy < ApplicationRecord
   belongs_to :book
+  has_one :open_loan, -> { where(returned_at: nil) }, class_name: "Loan", inverse_of: :book_copy,
+                                                      dependent: :restrict_with_exception
   validates :serial_number, format: { with: /\A[0-9]{6}\z/ }, uniqueness: true
   validate :serial_is_string
 
   def status
-    "available"
+    open_loan ? "borrowed" : "available"
   end
 
   private

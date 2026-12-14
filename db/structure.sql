@@ -127,6 +127,42 @@ ALTER SEQUENCE public.books_id_seq OWNED BY public.books.id;
 
 
 --
+-- Name: loans; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.loans (
+    id bigint NOT NULL,
+    book_copy_id bigint NOT NULL,
+    reader_id bigint NOT NULL,
+    borrowed_at timestamp(6) without time zone NOT NULL,
+    due_on date NOT NULL,
+    returned_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT loans_return_order CHECK ((returned_at >= borrowed_at))
+);
+
+
+--
+-- Name: loans_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.loans_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: loans_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.loans_id_seq OWNED BY public.loans.id;
+
+
+--
 -- Name: readers; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -193,6 +229,13 @@ ALTER TABLE ONLY public.books ALTER COLUMN id SET DEFAULT nextval('public.books_
 
 
 --
+-- Name: loans id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.loans ALTER COLUMN id SET DEFAULT nextval('public.loans_id_seq'::regclass);
+
+
+--
 -- Name: readers id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -229,6 +272,14 @@ ALTER TABLE ONLY public.book_copies
 
 ALTER TABLE ONLY public.books
     ADD CONSTRAINT books_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: loans loans_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.loans
+    ADD CONSTRAINT loans_pkey PRIMARY KEY (id);
 
 
 --
@@ -269,6 +320,20 @@ CREATE UNIQUE INDEX index_book_copies_on_serial_number ON public.book_copies USI
 
 
 --
+-- Name: index_loans_on_book_copy_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_loans_on_book_copy_id ON public.loans USING btree (book_copy_id);
+
+
+--
+-- Name: index_loans_on_reader_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_loans_on_reader_id ON public.loans USING btree (reader_id);
+
+
+--
 -- Name: index_readers_on_card_number; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -280,6 +345,29 @@ CREATE UNIQUE INDEX index_readers_on_card_number ON public.readers USING btree (
 --
 
 CREATE UNIQUE INDEX index_readers_on_lower_email ON public.readers USING btree (lower(email));
+
+
+--
+-- Name: one_open_loan_per_copy; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX one_open_loan_per_copy ON public.loans USING btree (book_copy_id) WHERE (returned_at IS NULL);
+
+
+--
+-- Name: loans fk_rails_014fbd200d; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.loans
+    ADD CONSTRAINT fk_rails_014fbd200d FOREIGN KEY (book_copy_id) REFERENCES public.book_copies(id);
+
+
+--
+-- Name: loans fk_rails_1134f48ef0; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.loans
+    ADD CONSTRAINT fk_rails_1134f48ef0 FOREIGN KEY (reader_id) REFERENCES public.readers(id);
 
 
 --
@@ -305,6 +393,7 @@ ALTER TABLE ONLY public.book_copies
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261214130000'),
 ('20261214120000'),
 ('20261214110000'),
 ('20261214100000'),

@@ -68,7 +68,7 @@ Find or create a reminder unique on `(loan_id, kind)` only when eligible. Enqueu
 
 `DeliverLoanReminderJob` locks the loan then reminder, checks `sent_at`, open status and local date again, calls Action Mailer `deliver_now` and records success. Log recipient, subject, title, serial and due date only in demo delivery. Retry transient errors with bounded backoff. Surface unexpected failures. Skip stale work, including retries on later days.
 
-Delivery is best-effort within the target day. A full-day outage can miss mail. A crash after delivery but before commit can duplicate it. Reconsider holding locks across delivery before adding network transport. `reminders:dispatch` uses the same scanner as scheduled runs.
+Delivery is best-effort within the target day. A later scan can recover a failed enqueue that same day. Scans never backfill a missed day. If the mail provider accepts a message before the transaction commits, a worker crash can leave sent_at unset and a retry can send a duplicate. Reconsider holding locks across delivery before adding network transport. `reminders:dispatch` uses the same scanner as scheduled runs.
 
 ## Delivery and verification
 

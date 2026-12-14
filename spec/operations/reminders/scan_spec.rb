@@ -61,7 +61,7 @@ RSpec.describe Reminders::Scan do
 
   it "rechecks returns after scanning" do
     reminder = scanned_reminder
-    loan.update!(returned_at: Time.current)
+    Circulation::ReturnCopy.call(loan: loan)
     Reminders::Deliver.call(reminder)
     expect(ActionMailer::Base.deliveries).to be_empty
   end
@@ -118,5 +118,41 @@ RSpec.describe Reminders::Scan do
     pending = scanned_reminder
     allow(ReminderMailer).to receive(:due).and_raise(ArgumentError)
     expect { DeliverLoanReminderJob.perform_now(pending.id) }.to raise_error(ArgumentError)
+  end
+
+  def delivery_locks(reminder)
+    tables = []
+    record = lambda do |event|
+      sql = event.payload[:sql]
+      tables << sql[/FROM "([^"]+)"/, 1] if sql.include?("FOR UPDATE")
+    end
+    ActiveSupport::Notifications.subscribed(record, "sql.active_record") { Reminders::Deliver.call(reminder) }
+    tables
+  end
+
+  it "locks the loan before the reminder during delivery" do
+    reminder = scanned_reminder
+    expect(delivery_locks(reminder)).to eq(%w[loans loan_reminders])
+  end
+
+  it "does not backfill a missed reminder day" do
+    create_loan(4)
+    dispatch
+    travel 2.days
+    expect { dispatch }.not_to change(LoanReminder, :count)
+  end
+
+  def fail_first_attempt(pending)
+    allow(ReminderMailer).to receive(:due).and_raise(IOError)
+    DeliverLoanReminderJob.perform_now(pending.id)
+    expect(pending.reload.sent_at).to be_nil
+    allow(ReminderMailer).to receive(:due).and_call_original
+  end
+
+  it "recovers pending mail on a same-day retry", :aggregate_failures do
+    pending = scanned_reminder
+    fail_first_attempt(pending)
+    expect { perform_enqueued_jobs }.to change { pending.reload.sent_at }.from(nil)
+    expect(ActionMailer::Base.deliveries.size).to eq(1)
   end
 end

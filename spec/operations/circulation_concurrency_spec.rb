@@ -11,7 +11,9 @@ RSpec.describe Circulation, :aggregate_failures do
   after do
     books = Book.where(author: author)
     copies = BookCopy.where(book: books)
-    Loan.where(book_copy: copies).delete_all
+    loans = Loan.where(book_copy: copies)
+    LoanReminder.where(loan: loans).delete_all
+    loans.delete_all
     copies.delete_all
     books.delete_all
     author.destroy!
@@ -179,5 +181,58 @@ RSpec.describe Circulation, :aggregate_failures do
     expect_step("available", "available") { add("000002").call }
     2.times { expect_step("retired", "available") { Catalog::RetireCopy.call(copy: copy) } }
     2.times { expect_step("retired", "retired") { retire_book.call } }
+  end
+
+  describe "reminder delivery" do
+    before { ActionMailer::Base.deliveries.clear }
+
+    def scan
+      loan = borrow.call
+      loan.update!(due_on: Date.current)
+      Reminders::Scan.call { |reminder| return reminder }
+    end
+
+    def deliver(reminder)
+      -> { DeliverLoanReminderJob.perform_now(reminder.id) }
+    end
+
+    it "sends once when two workers process the same reminder" do
+      reminder = scan
+      race(deliver(reminder), deliver(reminder))
+      expect(ActionMailer::Base.deliveries.size).to eq(1)
+      expect(reminder.reload.sent_at).to be_present
+    end
+
+    def wait_for_return
+      sql = "SELECT EXISTS (SELECT FROM pg_stat_activity WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid)))"
+      Timeout.timeout(5) do
+        Loan.connection_pool.with_connection do |connection|
+          Thread.pass until connection.select_value(sql)
+        end
+      end
+    end
+
+    def pause_mail(started)
+      allow(ReminderMailer).to receive(:due).and_wrap_original do |mailer, reminder|
+        started << true
+        wait_for_return
+        mailer.call(reminder)
+      end
+    end
+
+    def race_return(reminder)
+      started = Queue.new
+      pause_mail(started)
+      close = return_loan(reminder.loan)
+      race(deliver(reminder), -> { started.pop(timeout: 5) && close.call })
+    end
+
+    it "holds the loan until delivery commits before allowing a return" do
+      reminder = scan
+      race_return(reminder)
+      expect(ActionMailer::Base.deliveries.size).to eq(1)
+      expect(reminder.loan.reload.returned_at).to be_present
+      expect(reminder.reload.sent_at).to be_present
+    end
   end
 end

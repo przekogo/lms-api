@@ -40,6 +40,8 @@ Lock affected rows in order: book, copies in ascending ID order, loans, reminder
 
 ## HTTP contract
 
+Run `docker compose up` and open `http://127.0.0.1:8080` (override with `DOCS_PORT`). Select `GET /up`, **Try it out**, then **Execute**. Expect 200 with an empty body. The loopback-only demo proxies requests on the same origin; the API does not enable cross-origin access.
+
 Prefix `/api/v1`. Keep `docs/openapi.yaml` in sync with each slice. Reject unknown fields and filters. Use plain Ruby serializers over preloaded data and composable query objects for nontrivial reads only.
 
 | Method and path | Contract |

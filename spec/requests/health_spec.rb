@@ -16,6 +16,27 @@ RSpec.describe "Health probes", type: :request do
     expect_probe("/ready", :ok)
   end
 
+  it "rejects unknown filters" do
+    get "/up", params: { unknown: true }
+    expect(response).to have_http_status(:bad_request)
+    contract.validate_response(request, response, raise_error: true)
+  end
+
+  it "detects response schema drift" do
+    get "/up", params: { unknown: true }
+    response.body = '{"errors":[{"message":"Missing code"}]}'
+    expect { contract.validate_response(request, response, raise_error: true) }
+      .to raise_error(OpenapiFirst::ResponseInvalidError)
+  end
+
+  it "sanitizes unexpected failures", :aggregate_failures do
+    allow(ActiveRecord::Base).to receive(:with_connection).and_raise("private details")
+    get "/ready"
+    expect(response).to have_http_status(:internal_server_error)
+    expect(response.body).not_to include("private details")
+    contract.validate_response(request, response, raise_error: true)
+  end
+
   it "stays live when the database is unavailable" do
     allow(ActiveRecord::Base).to receive(:with_connection).and_raise(ActiveRecord::ConnectionNotEstablished)
     expect_probe("/up", :ok)

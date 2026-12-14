@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-export COMPOSE_PROJECT_NAME="library-smoke-$$" WEB_PORT=0
+export COMPOSE_PROJECT_NAME="library-smoke-$$" WEB_PORT=0 DOCS_PORT=0
 trap 'docker compose down -v' EXIT
 
 probe() {
@@ -18,6 +18,10 @@ probe() {
 docker compose up -d --build
 probe up 200
 probe ready 200
+docs="http://$(docker compose port docs 8080)"
+curl -fsS "$docs/swagger-initializer.js" | grep -q '/openapi.yaml'
+curl -fsS "$docs/openapi.yaml" | cmp - docs/openapi.yaml
+test "$(curl -fsS "$docs/up" -o /dev/null -w '%{http_code}')" = 200
 docker compose stop db
 probe ready 503
 probe up 200

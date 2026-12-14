@@ -1,4 +1,4 @@
-class HealthController < ActionController::API
+class HealthController < ApplicationController
   def up
     head :ok
   end

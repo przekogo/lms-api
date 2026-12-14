@@ -31,3 +31,4 @@ probe up 200
 docker compose down
 docker compose up -d
 probe ready 200
+docker compose exec -T web bin/rails runner 'abort unless Reader.order(:card_number).pluck(:card_number) == %w[000001 000002]'

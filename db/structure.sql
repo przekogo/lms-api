@@ -127,6 +127,42 @@ ALTER SEQUENCE public.books_id_seq OWNED BY public.books.id;
 
 
 --
+-- Name: readers; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.readers (
+    id bigint NOT NULL,
+    full_name text NOT NULL,
+    card_number text NOT NULL,
+    email text NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT readers_card_format CHECK ((card_number ~ '^[0-9]{6}$'::text)),
+    CONSTRAINT readers_email_trimmed CHECK (((email <> ''::text) AND (email !~ '^[[:space:]]|[[:space:]]$'::text))),
+    CONSTRAINT readers_name_present CHECK ((full_name ~ '[^[:space:]]'::text))
+);
+
+
+--
+-- Name: readers_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.readers_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: readers_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.readers_id_seq OWNED BY public.readers.id;
+
+
+--
 -- Name: schema_migrations; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -154,6 +190,13 @@ ALTER TABLE ONLY public.book_copies ALTER COLUMN id SET DEFAULT nextval('public.
 --
 
 ALTER TABLE ONLY public.books ALTER COLUMN id SET DEFAULT nextval('public.books_id_seq'::regclass);
+
+
+--
+-- Name: readers id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.readers ALTER COLUMN id SET DEFAULT nextval('public.readers_id_seq'::regclass);
 
 
 --
@@ -189,6 +232,14 @@ ALTER TABLE ONLY public.books
 
 
 --
+-- Name: readers readers_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.readers
+    ADD CONSTRAINT readers_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: schema_migrations schema_migrations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -218,6 +269,20 @@ CREATE UNIQUE INDEX index_book_copies_on_serial_number ON public.book_copies USI
 
 
 --
+-- Name: index_readers_on_card_number; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_readers_on_card_number ON public.readers USING btree (card_number);
+
+
+--
+-- Name: index_readers_on_lower_email; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_readers_on_lower_email ON public.readers USING btree (lower(email));
+
+
+--
 -- Name: books fk_rails_53d51ce16a; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -240,6 +305,7 @@ ALTER TABLE ONLY public.book_copies
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261214120000'),
 ('20261214110000'),
 ('20261214100000'),
 ('20261214090000');

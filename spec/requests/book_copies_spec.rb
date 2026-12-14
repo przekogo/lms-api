@@ -98,8 +98,58 @@ RSpec.describe "Book copies", type: :request do
   it "returns the same copy by serial", :aggregate_failures do
     data = register_copy
     get "#{path}/000012"
-    expect(check_response(200).fetch("data")).to eq(data)
+    expect(check_response(200).fetch("data")).to eq(data.merge("loans" => []))
     expect(book.reload.available_copies_count).to eq(1)
+  end
+
+  describe "GET /book_copies/:serial_number" do
+    def copy
+      @copy ||= Catalog::AddCopy.call(book: book, serial_number: "000012")
+    end
+
+    def history_entry(loan)
+      { "id" => loan.id, "borrowed_at" => loan.borrowed_at.utc.iso8601(3), "due_on" => loan.due_on.iso8601,
+        "returned_at" => loan.returned_at&.utc&.iso8601(3),
+        "reader" => loan.reader.slice(:card_number, :full_name, :email) }
+    end
+
+    def loan_at(time, returned: true)
+      Loan.create!(book_copy: copy, reader: FactoryBot.create(:reader), borrowed_at: time,
+                   due_on: time.to_date + 30, returned_at: returned ? time + 1.hour : nil)
+    end
+
+    it "includes open and returned loans with current reader data newest first" do
+      current = loan_at(1.day.ago, returned: false)
+      past = loan_at(2.days.ago)
+      past.reader.update!(full_name: "New Name", email: "new@example.org", card_number: "000042")
+      get "#{path}/000012"
+      expect(check_response(200).dig("data", "loans")).to eq([history_entry(current), history_entry(past)])
+    end
+
+    it "keeps loans and readers off lists" do
+      loan_at(1.day.ago, returned: false)
+      get path
+      expect(check_response(200)["data"].sole.keys).to match_array(%w[serial_number book_id title author status])
+    end
+
+    def history_queries
+      queries = []
+      capture = ->(event) { queries << event.payload[:sql] }
+      ActiveSupport::Notifications.subscribed(capture, "sql.active_record") { get "#{path}/000012" }
+      queries.grep(/SELECT .* FROM "(book_copies|books|authors|loans|readers)"/)
+    end
+
+    it "loads a long history in bounded queries", :aggregate_failures do
+      30.times { |offset| loan_at((offset + 1).days.ago) }
+      expect(history_queries.size).to be_between(1, 6)
+      expect(check_response(200).dig("data", "loans").size).to eq(30)
+    end
+
+    it "rejects pagination" do
+      register_copy
+      get "#{path}/000012", params: { page: 1 }
+      expect(check_response(400).dig("errors", 0, "code")).to eq("bad_request")
+    end
   end
 
   it "rejects duplicate serials across books without changing counts", :aggregate_failures do

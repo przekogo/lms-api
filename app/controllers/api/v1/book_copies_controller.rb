@@ -13,7 +13,9 @@ module Api
       end
 
       def show
-        render json: { data: serialize(BookCopy.find_by!(serial_number: params.expect(:serial_number))) }
+        copy = BookCopy.find_by!(serial_number: params.expect(:serial_number))
+        loans = Loan.where(book_copy: copy).order(borrowed_at: :desc, id: :desc).preload(:reader)
+        render json: { data: serialize(copy).merge(loans: loans.map { |loan| serialize_loan(loan) }) }
       end
 
       def create
@@ -26,6 +28,11 @@ module Api
       def serialize(copy)
         { serial_number: copy.serial_number, book_id: copy.book_id, title: copy.book.title,
           author: copy.book.author.slice(:id, :name), status: copy.status }
+      end
+
+      def serialize_loan(loan)
+        { id: loan.id, borrowed_at: loan.borrowed_at.utc, due_on: loan.due_on, returned_at: loan.returned_at&.utc,
+          reader: loan.reader.slice(:card_number, :full_name, :email) }
       end
 
       def validate_input

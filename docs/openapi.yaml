@@ -102,7 +102,15 @@ paths:
           required: true
           schema: { $ref: '#/components/schemas/Serial' }
       responses:
-        '200': { $ref: '#/components/responses/Copy' }
+        '200':
+          description: Copy with all loans newest first and current reader details.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Resource'
+                  - properties:
+                      data: { $ref: '#/components/schemas/CopyDetail' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
@@ -307,6 +315,35 @@ components:
         title: { type: string, pattern: '\S' }
         author: { $ref: '#/components/schemas/Author' }
         status: { $ref: '#/components/schemas/CopyStatus' }
+    CopyDetail:
+      type: object
+      additionalProperties: false
+      required: [serial_number, book_id, title, author, status, loans]
+      properties:
+        serial_number: { $ref: '#/components/schemas/Serial' }
+        book_id: { type: integer, minimum: 1 }
+        title: { type: string, pattern: '\S' }
+        author: { $ref: '#/components/schemas/Author' }
+        status: { $ref: '#/components/schemas/CopyStatus' }
+        loans:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, borrowed_at, due_on, returned_at, reader]
+            properties:
+              id: { type: integer, minimum: 1 }
+              borrowed_at: { type: string, format: date-time, pattern: 'Z$' }
+              due_on: { type: string, format: date }
+              returned_at: { type: [string, 'null'], format: date-time, pattern: 'Z$' }
+              reader:
+                type: object
+                additionalProperties: false
+                required: [card_number, full_name, email]
+                properties:
+                  card_number: { $ref: '#/components/schemas/Serial' }
+                  full_name: { type: string, pattern: '\S' }
+                  email: { type: string, format: email }
     Book:
       type: object
       additionalProperties: false

@@ -3,6 +3,7 @@ class BookCopy < ApplicationRecord
 
   belongs_to :book
   scope :active, -> { where(retired_at: nil) }
+  scope :available, -> { active.where.missing(:open_loan) }
   has_one :open_loan, -> { where(returned_at: nil) }, class_name: "Loan", inverse_of: :book_copy,
                                                       dependent: :restrict_with_exception
   validates :serial_number, format: { with: /\A[0-9]{6}\z/ }, uniqueness: true

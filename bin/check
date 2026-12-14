@@ -2,4 +2,5 @@
 set -eu
 bin/lint
 bin/security
-exec bin/test
+bin/test
+exec bin/smoke

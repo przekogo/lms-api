@@ -1,1 +1,1 @@
-load Rails.root.join("db/demo_readers.rb") if Rails.env.development?
+load Rails.root.join("db/demo.rb") if Rails.env.development?

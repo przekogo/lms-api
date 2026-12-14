@@ -6,4 +6,4 @@ if [ "${0##*/}" = docker ]; then
   shift
   exec "$@"
 fi
-case "$*" in *"$FAIL_COMMAND"*) exit 42 ;; esac
+case "${0##*/} $*" in *"$FAIL_COMMAND"*) exit 42 ;; esac

@@ -1,7 +1,7 @@
 require_relative "../rails_helper"
 
 RSpec.describe Reader do
-  let(:seeds) { Rails.root.join("db/demo_readers.rb") }
+  let(:seeds) { Rails.root.join("db/demo.rb") }
 
   it "preserves leading zeros and normalizes email" do
     reader = FactoryBot.create(:reader, card_number: "000045", email: " Ada@Example.org\t")
@@ -50,5 +50,18 @@ RSpec.describe Reader do
     load seeds
     expect(described_class.order(:card_number).pluck(:card_number, :full_name))
       .to eq([["000001", "Edited"], ["000002", "Jan Kowalski"]])
+  end
+
+  it "rolls back the entire demo on a late failure", :aggregate_failures do
+    allow(Circulation::BorrowCopy).to receive(:call).and_raise(ActiveRecord::RecordInvalid)
+    expect { load seeds }.to raise_error(ActiveRecord::RecordInvalid)
+    expect([described_class, Author, Book, BookCopy, Loan].map(&:count)).to eq([0, 0, 0, 0, 0])
+  end
+
+  it "preserves catalog changes on reseed" do
+    load seeds
+    Book.find_by!(title: "Eden").update!(title: "Edited")
+    load seeds
+    expect(Book.order(:id).pluck(:title)).to eq(["Edited", "Solaris", "A Wizard of Earthsea"])
   end
 end

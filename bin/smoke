@@ -18,9 +18,48 @@ probe() {
 docker compose up -d --build
 probe up 200
 probe ready 200
-authors="http://$(docker compose port web 3000)/api/v1/authors"
-test "$(curl -fsS --json '{"name":"Smoke Author"}' -o /dev/null -w '%{http_code}' "$authors")" = 201
-curl -fsS "$authors?name=moKE" | grep -q '"name":"Smoke Author"'
+docker compose exec -T web ruby -rnet/http -rjson - <<'RUBY'
+def request(method, path, expected, body = nil)
+  response = Net::HTTP.start("127.0.0.1", 3000) do |http|
+    http.send_request(method, "/api/v1/#{path}", body&.to_json, "Content-Type" => "application/json")
+  end
+  abort "#{method} #{path}: expected #{expected}, got #{response.code} #{response.body}" unless response.code.to_i == expected
+  JSON.parse(response.body).fetch("data") if [200, 201].include?(expected)
+end
+
+def availability(book, expected)
+  actual = request("GET", book, 200).fetch("available_copies_count")
+  abort "#{book}: expected #{expected} available, got #{actual}" unless actual == expected
+end
+
+author = request("POST", "authors", 201, name: "Smoke Author")
+abort unless request("GET", "authors?name=moKE", 200) == [author]
+title = request("POST", "books", 201, title: "Smoke Book", author_id: author.fetch("id"))
+book = "books/#{title.fetch('id')}"
+availability(book, 0)
+copy = "book_copies/991414"
+request("POST", "#{book}/copies", 201, serial_number: "991414")
+availability(book, 1)
+loan = request("POST", "#{copy}/loans", 201, card_number: "000001")
+availability(book, 0)
+request("DELETE", copy, 409)
+request("DELETE", book, 409)
+availability(book, 0)
+returned = request("PUT", "loans/#{loan.fetch('id')}/return", 200)
+availability(book, 1)
+history = request("GET", copy, 200).fetch("loans")
+abort unless history.size == 1 && history.first.fetch("id") == loan.fetch("id")
+abort unless returned.fetch("returned_at") && history.first.fetch("returned_at") == returned.fetch("returned_at")
+request("DELETE", copy, 204)
+availability(book, 0)
+abort unless request("GET", copy, 200).fetch("status") == "retired"
+request("POST", "#{book}/copies", 201, serial_number: "991415")
+availability(book, 1)
+request("DELETE", book, 204)
+availability(book, 0)
+abort unless request("GET", "book_copies/991415", 200).fetch("status") == "retired"
+abort unless request("GET", "books?title=Smoke", 200).empty?
+RUBY
 docs="http://$(docker compose port docs 8080)"
 curl -fsS "$docs/swagger-initializer.js" | grep -q '/openapi.yaml'
 curl -fsS "$docs/openapi.yaml" | cmp - docs/openapi.yaml
@@ -38,19 +77,21 @@ Timeout.timeout(20) do
     abort unless afternoon == day.change(hour: 16)
     abort unless task.next_time_after(afternoon) == day.tomorrow.change(hour: 8)
   end
-  book = Book.create!(author: Author.first!, title: "Smoke Reminder")
-  copy = Catalog::AddCopy.call(book: book, serial_number: "991414")
-  loan = Circulation::BorrowCopy.call(copy: copy, reader: Reader.first!)
-  loan.update!(due_on: Date.current)
+  abort unless Book.order(:id).limit(3).pluck(:available_copies_count) == [0, 1, 0]
+  abort unless Loan.exists?(returned_at: nil, due_on: ...Date.current)
   task.enqueue(at: Time.current)
-  sleep 0.1 until LoanReminder.exists?(loan: loan, kind: "due_today", sent_at: ..Time.current)
+  sleep 0.1 until LoanReminder.where(sent_at: ..Time.current).order(:kind).pluck(:kind) == %w[due_today upcoming_due]
 end
 RUBY
-docker compose logs worker | grep -q "Smoke Reminder"
+docker compose logs worker | grep -q "A Wizard of Earthsea"
 docker compose stop db
 probe ready 503
 probe up 200
 docker compose down
 docker compose up -d
 probe ready 200
-docker compose exec -T web bin/rails runner 'abort unless Reader.order(:card_number).pluck(:card_number) == %w[000001 000002]'
+docker compose exec -T web bin/rails runner - <<'RUBY'
+abort unless Reader.order(:card_number).pluck(:card_number) == %w[000001 000002]
+abort unless Book.count == 4 && Book.find_by!(title: "Smoke Book").retired_at
+abort unless LoanReminder.count == 2
+RUBY

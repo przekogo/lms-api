@@ -3,6 +3,33 @@ info:
   title: Library API
   version: 0.1.0
 paths:
+  /api/v1/loans/{id}/return:
+    put:
+      summary: Return a specific loan without a request body.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Original server return time, including on replay.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Resource'
+                  - properties:
+                      data:
+                        type: object
+                        additionalProperties: false
+                        required: [id, returned_at]
+                        properties:
+                          id: { type: integer, minimum: 1 }
+                          returned_at: { type: string, format: date-time, pattern: 'Z$' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/book_copies/{serial_number}/loans:
     post:
       summary: Borrow an available copy for 30 local calendar days.

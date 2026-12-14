@@ -4,6 +4,7 @@ Rails.application.routes.draw do
   namespace :api do
     namespace :v1 do
       resources :authors, only: %i[index create]
+      put "loans/:id/return", to: "returns#update", constraints: { id: /[1-9]\d*/ }
       post "books/:id/copies", to: "book_copies#create", constraints: { id: /[1-9]\d*/ }
       post "book_copies/:serial_number/loans", to: "loans#create", constraints: { serial_number: /[0-9]{6}/ }
       resources :book_copies, only: %i[index show], param: :serial_number, constraints: { serial_number: /[0-9]{6}/ }
